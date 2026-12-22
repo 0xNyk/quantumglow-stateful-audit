@@ -1,0 +1,9 @@
+name = "quantumglow_stateful_safety"
+version = "0.1.0"
+defaultTargets = ["AxFailoverSafety", "TxCounterSafety"]
+
+[[lean_lib]]
+name = "AxFailoverSafety"
+
+[[lean_lib]]
+name = "TxCounterSafety"

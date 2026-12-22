@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "crates/ax-failover-poc",
+    "crates/tx-retry-poc",
+]
+resolver = "2"

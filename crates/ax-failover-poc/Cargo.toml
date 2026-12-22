@@ -1,0 +1,12 @@
+[package]
+name = "ax-failover-poc"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Alpenglow v1.2 Quantumglow Ax (952 B, L=39, w=32) stateful validator failover forgery PoC"
+
+[dependencies]
+sha2 = "0.10"
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
