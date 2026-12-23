@@ -15,7 +15,7 @@ Source specification: Anza Alpenglow Whitepaper v1.2, Section 5.2 (July 29, 2026
 Key findings in `crates/ax-failover-poc/`:
 - **Exact DP security collapse on reused leaf:** A single 1-slot (200 ms) active/passive failover (`k = 2` signatures on the same leaf) drops 192-bit security to **`2^51.46`** avg (`T = 604`) or **`2^63.21`** avg (`T = 781`). Under a 4-way boot-loop (`k = 4`), `T = 604` drops to **`2^24.39`** avg (`min 2^19.83`).
 - **Live verified forgery:** I forged a valid 952-byte, full 39-chain 192-bit `Ax` consensus vote on an attacker-chosen block hash (zero seed access) in **1,114 ms** (`6,914,471` attempts, `ax_verify == true`).
-- **200 ms failover chaos matrix (100 trials/mode):** Unprotected (`K = 0`) and `K = delta` suffered `100/100` leaf collisions and `52-53/100` verified forgeries; a monotonic NVMe counter + safe jump (`K >= delta_slots * r + 1`) achieved **`0/300` collisions and `0/300` forgeries**.
+- **200 ms failover chaos matrix (100 trials/mode):** Unprotected (`K = 0`) and `K = delta` suffered `100/100` leaf collisions and `52-53/100` verified forgeries; a monotonic NVMe counter + safe jump (`K_slots >= delta_slots + 1`) achieved **`0/300` collisions and `0/300` forgeries**.
 
 ## 2. Alpenglow v1.3 Draft Quantumglow-Tx (Modeled)
 
@@ -36,8 +36,9 @@ Key findings in `crates/tx-retry-poc/`:
 
 Both Lean modules build cleanly with **exit 0, 0 `sorry`, and 0 custom axioms** (only standard `propext`, `Quot.sound`, and `Classical.choice`):
 
-- `lean/AxFailoverSafety.lean` (7 theorems): proves strict leaf disjointness under `K >= delta_slots * r + 1`, tightness of `K = delta_slots * r`, per-slot `r = 9` schedule disjointness, chained multi-failover disjointness, NVMe counter lower bound, and 18,000-slot epoch budget safety.
-- `lean/TxCounterSafety.lean` (6 theorems): proves Byzantine/evil-RPC rollback immunity for monotonic local NVMe/SE counters, two-step retry non-collision, dropped-tx retry safety via counter advance or stateless fallback, naive same-counter retry unsafety, and disjointness + within-lane monotonicity of `K`-way windowed parallel-slot partitioning (`laneCounter(K, i, m) = i + m * K`).
+- `lean/AxFailoverSafety.lean` (8 theorems): proves that keys are never shared if the standby skips to at least `delta_slots + 1` slots after the last replicated slot, chained multi-failover disjointness, NVMe counter lower bound, and 18,000-slot epoch budget safety.
+  > **Correction, December 24, 2026.** Earlier versions gave the safe jump as `K >= delta_slots * r + 1` single keys. That is too short. The last replicated key can be the first of its slot, and the primary may have used the other eight too. The bound in single keys is `delta_slots * r + r`. `leaf_unit_jump_reuses_a_key` proves the counterexample. The Rust test always used whole slots, so its results stand.
+- `lean/TxCounterSafety.lean` (6 theorems): proves that a signer which ignores the RPC counter can't be rolled back by it, two-step retry non-collision, that a dropped transaction can be retried safely with a larger counter (the stateless fallback is assumed safe, not proved), naive same-counter retry unsafety, and disjointness + within-lane monotonicity of `K`-way windowed parallel-slot partitioning (`laneCounter(K, i, m) = i + m * K`).
 
 ## 4. Reproduce Locally
 
@@ -51,7 +52,7 @@ cargo run --release -p tx-retry-poc
 # Run Alpenglow v1.2 Quantumglow-Ax 952 B failover forgery + chaos matrix
 cargo run --release -p ax-failover-poc
 
-# Verify all 13 Lean 4.36.0 theorems
+# Verify all 14 Lean 4.36.0 theorems
 cd lean && lake build
 ```
 

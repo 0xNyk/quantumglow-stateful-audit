@@ -25,9 +25,9 @@ def axLeaf (slot role : Nat) : Nat :=
 
 /--
   Theorem 1 (Core Failover Jump Disjointness):
-  If the primary's last replicated leaf is last_rep, replication lag is bounded by
-  delta_slots slots at maximum signing rate r leaves/slot (so any primary leaf satisfies
-  leaf_primary <= last_rep + delta_slots * r), and the standby jumps by K >= delta_slots * r + 1
+  Suppose no primary leaf exceeds last_rep + delta_slots * r. This does NOT follow from a
+  replication lag of delta_slots slots, because last_rep can be the first of its slot's r
+  leaves (see leaf_unit_jump_reuses_a_key). Use Theorem 4 for the Ax schedule. If the bound holds and the standby jumps by K >= delta_slots * r + 1
   (so leaf_standby >= last_rep + K), then leaf_standby > leaf_primary strictly.
 -/
 theorem failover_jump_strictly_disjoint
@@ -52,7 +52,8 @@ theorem no_leaf_reuse_under_safe_jump
   omega
 
 /--
-  Theorem 3 (Tightness of K = delta_slots * r + 1):
+  Theorem 3 (Tightness of K = delta_slots * r + 1 under the bound assumed in Theorem 1).
+  For the Ax schedule that jump is too short, see leaf_unit_jump_reuses_a_key:
   A jump of K = delta_slots * r is NOT sufficient: there exist valid primary and standby
   leaf indices that collide (leaf_primary = leaf_standby), enabling 2-message W-OTS+ forgery.
 -/
@@ -83,6 +84,16 @@ theorem ax_slot_schedule_disjoint
   omega
 
 /--
+  Theorem 4b (A jump of delta_slots * r + 1 leaves is too short for the Ax schedule):
+  The last replicated leaf is role 0 of slot 5 and the lag is 0 slots, so the primary may
+  still sign role 1 of slot 5. A standby that jumps 0 * 9 + 1 leaves signs that same leaf.
+-/
+theorem leaf_unit_jump_reuses_a_key :
+    ∃ slot_p role_p : Nat, slot_p <= 5 + 0 ∧ role_p < axKeysPerSlot ∧
+      axLeaf slot_p role_p = axLeaf 5 0 + (0 * axKeysPerSlot + 1) :=
+  ⟨5, 1, by decide, by decide, by decide⟩
+
+/--
   Theorem 5 (Monotonic Multi-Failover Interval Disjointness):
   Across two consecutive failovers (node A -> node B -> node C), if each standby advances
   past the previous node's worst-case un-replicated ceiling by at least 1 leaf, then node A's
@@ -104,7 +115,8 @@ theorem multi_failover_chain_disjoint
   If a validator persists a monotonic counter c_nvme >= last_signed before signing and
   a standby initializes its counter to max(c_nvme, last_rep + K) with K >= delta_slots * r + 1,
   then even when c_nvme lags behind in-RAM signing by up to delta_slots * r, the standby
-  strictly avoids leaf reuse.
+  strictly avoids leaf reuse. Like Theorem 1, this assumes that no primary leaf exceeds
+  last_rep + delta_slots * r. For the Ax schedule use K >= delta_slots * r + r.
 -/
 theorem nvme_counter_plus_jump_safe
     (last_rep c_nvme delta_slots r K leaf_primary leaf_standby : Nat)
@@ -134,6 +146,7 @@ end AxFailoverSafety
 #print axioms AxFailoverSafety.no_leaf_reuse_under_safe_jump
 #print axioms AxFailoverSafety.minimal_safe_jump_tight
 #print axioms AxFailoverSafety.ax_slot_schedule_disjoint
+#print axioms AxFailoverSafety.leaf_unit_jump_reuses_a_key
 #print axioms AxFailoverSafety.multi_failover_chain_disjoint
 #print axioms AxFailoverSafety.nvme_counter_plus_jump_safe
 #print axioms AxFailoverSafety.epoch_capacity_bound
