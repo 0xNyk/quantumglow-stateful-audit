@@ -10,6 +10,8 @@ Source specification: Anza Alpenglow Whitepaper v1.2, Section 5.2 (July 29, 2026
 - Security level: 192-bit (24-byte hashes), Winternitz width `w = 32`, `L = 39` message chains, **952-byte** wire signature (`39 * 24 B + 16 B` grinding nonce).
 - Per-slot key schedule: `r = 9` full W-OTS+ keys per 200 ms slot (SIMD-0525), 18,000 slots per epoch (162,000 full keys/epoch).
 
+**What this does and doesn't show.** The forgery needs a validator that has already signed two different messages with one one-time key. In Quantumglow that means it voted for two conflicting blocks in the same slot, which is misbehaviour under any signature scheme. As [one of the authors points out](https://x.com/qkniep/status/2135666391642784191), an attacker can then only add more conflicting votes for the same slot and vote type. Other slots use other keys. So this is a reason to protect against accidental double signing during failover, not a break of `Ax` or of validators that sign once.
+
 Key findings in `crates/ax-failover-poc/`:
 - **Exact DP security collapse on reused leaf:** A single 1-slot (200 ms) active/passive failover (`k = 2` signatures on the same leaf) drops 192-bit security to **`2^51.46`** avg (`T = 604`) or **`2^63.21`** avg (`T = 781`). Under a 4-way boot-loop (`k = 4`), `T = 604` drops to **`2^24.39`** avg (`min 2^19.83`).
 - **Live verified forgery:** I forged a valid 952-byte, full 39-chain 192-bit `Ax` consensus vote on an attacker-chosen block hash (zero seed access) in **1,114 ms** (`6,914,471` attempts, `ax_verify == true`).
